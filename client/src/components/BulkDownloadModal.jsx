@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getProducts } from '../services/api';
-import { downloadProductsZip, parseDcCodes } from '../utils/bulkDownload';
+import { downloadProductsZip } from '../utils/bulkDownload';
+import { buildIndex, matchEntries, parseEntries } from '../utils/matchProducts';
 import { useAuth } from '../context/AuthContext';
 
 const FORMATS = [
@@ -32,23 +33,12 @@ export default function BulkDownloadModal({ onClose }) {
   // Cancel any running download if the window is closed.
   useEffect(() => () => abortRef.current?.abort(), []);
 
-  const byCode = useMemo(() => {
-    const map = new Map();
-    for (const p of allProducts || []) {
-      const code = String(p.dc_code || '').trim();
-      if (!code) continue;
-      if (!map.has(code)) map.set(code, []);
-      map.get(code).push(p);
-    }
-    return map;
-  }, [allProducts]);
+  const index = useMemo(() => buildIndex(allProducts), [allProducts]);
+  const entries = useMemo(() => parseEntries(codesText), [codesText]);
+  const match = useMemo(() => matchEntries(entries, index), [entries, index]);
+  const foundCount = entries.length - match.missing.length;
 
-  const codes = useMemo(() => parseDcCodes(codesText), [codesText]);
-  const found = codes.filter((c) => byCode.has(c));
-  const missing = codes.filter((c) => !byCode.has(c));
-  const codeProducts = found.flatMap((c) => byCode.get(c));
-
-  const selected = mode === 'all' ? allProducts || [] : codeProducts;
+  const selected = mode === 'all' ? allProducts || [] : match.products;
 
   const start = async () => {
     if (!selected.length) return;
@@ -61,8 +51,11 @@ export default function BulkDownloadModal({ onClose }) {
     const zipName =
       mode === 'all'
         ? `SPAR_Image_Library_All_${today()}.zip`
-        : `SPAR_Images_${found.length}_DC_codes_${today()}.zip`;
-    const notes = mode === 'codes' && missing.length ? { 'dc-codes-not-found.txt': missing.join('\r\n') } : {};
+        : `SPAR_Images_${selected.length}_products_${today()}.zip`;
+    const notes =
+      mode === 'codes' && match.missing.length
+        ? { 'not-found.txt': match.missing.map((r) => r.entry.label).join('\r\n') }
+        : {};
 
     try {
       const { saved, failed } = await downloadProductsZip(selected, {
@@ -102,7 +95,7 @@ export default function BulkDownloadModal({ onClose }) {
             onClick={() => setMode('codes')}
             disabled={running}
           >
-            By DC codes
+            By DC code / name
           </button>
           <button
             type="button"
@@ -118,27 +111,45 @@ export default function BulkDownloadModal({ onClose }) {
 
         {mode === 'codes' ? (
           <div className="field">
-            <label htmlFor="bulkCodes">DC codes</label>
+            <label htmlFor="bulkCodes">DC codes or product names</label>
             <textarea
               id="bulkCodes"
               className="bulk-codes"
               value={codesText}
               onChange={(e) => setCodesText(e.target.value)}
-              placeholder={'Paste DC codes — one per line, or copied straight from an Excel column.\n3010145\n3010142\n3001449'}
+              placeholder={
+                'One per line — paste straight from an Excel column.\n3010145\nSunquick Fruit Cocktail 700ML\nKIST Chilli Sauce 190G'
+              }
               disabled={running}
               rows={7}
             />
-            {codes.length > 0 && allProducts && (
+            {entries.length > 0 && allProducts && (
               <div className="bulk-summary">
-                <span><strong>{codes.length}</strong> codes entered</span>
-                <span className="ok"><strong>{found.length}</strong> found ({codeProducts.length} images)</span>
-                {missing.length > 0 && <span className="warn"><strong>{missing.length}</strong> not found</span>}
+                <span><strong>{entries.length}</strong> entered</span>
+                <span className="ok"><strong>{foundCount}</strong> found ({match.products.length} images)</span>
+                {match.missing.length > 0 && <span className="warn"><strong>{match.missing.length}</strong> not found</span>}
               </div>
             )}
-            {missing.length > 0 && allProducts && (
+            {match.several.length > 0 && allProducts && (
               <details className="bulk-missing">
-                <summary>Show codes not found</summary>
-                <div>{missing.join(', ')}</div>
+                <summary>
+                  {match.several.length} name{match.several.length === 1 ? '' : 's'} matched more than one product — check
+                </summary>
+                <ul className="bulk-match-list">
+                  {match.several.map((r) => (
+                    <li key={r.entry.label}>
+                      <strong>{r.entry.label}</strong> → {r.matches.length} products:{' '}
+                      {r.matches.slice(0, 5).map((p) => `${p.dc_code || '—'} ${p.product_name}`).join('; ')}
+                      {r.matches.length > 5 && ` … and ${r.matches.length - 5} more`}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+            {match.missing.length > 0 && allProducts && (
+              <details className="bulk-missing">
+                <summary>Show entries not found</summary>
+                <div>{match.missing.map((r) => r.entry.label).join(', ')}</div>
               </details>
             )}
           </div>
