@@ -3,20 +3,6 @@ import { getDownloadUrl, authHeaders } from '../services/api';
 
 const CONCURRENCY = 6;
 
-/** Split pasted text (Excel column, comma list, spaces…) into unique DC codes, keeping order. */
-export function parseDcCodes(text) {
-  const seen = new Set();
-  const codes = [];
-  for (const raw of text.split(/[\s,;|]+/)) {
-    const code = raw.trim();
-    if (code && !seen.has(code)) {
-      seen.add(code);
-      codes.push(code);
-    }
-  }
-  return codes;
-}
-
 /** Strip characters Windows doesn't allow in file names. */
 function safeFileName(name) {
   return name

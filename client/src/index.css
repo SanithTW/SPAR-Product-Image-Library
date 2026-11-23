@@ -1241,3 +1241,13 @@ footer {
   .access-form.with-custom { grid-template-columns: 1fr; }
   .access-form .login-submit { width: 100%; }
 }
+
+.bulk-match-list {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  max-height: 140px;
+  overflow-y: auto;
+  font-size: 12px;
+  line-height: 1.5;
+  word-break: break-word;
+}
