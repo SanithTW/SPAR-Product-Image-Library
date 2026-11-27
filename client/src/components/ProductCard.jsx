@@ -128,6 +128,17 @@ export default function ProductCard({ product, onPreview, onDownload, isDownload
               <button
                 type="button"
                 className="download-menu-item"
+                onClick={(e) => handleSelectOption(e, { size: 870, height: 1131, fit: 'contain' })}
+              >
+                <div className="item-title">
+                  <span>870 × 1131 (Fit Full)</span>
+                </div>
+                <span className="item-sub">Portrait, full image on white margin</span>
+              </button>
+
+              <button
+                type="button"
+                className="download-menu-item"
                 onClick={(e) => handleSelectOption(e, { size: 'original' })}
               >
                 <div className="item-title">

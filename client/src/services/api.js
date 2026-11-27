@@ -136,6 +136,9 @@ export const getDownloadUrl = (id, options = {}) => {
   if (options.size !== undefined) {
     params.set('size', options.size);
   }
+  if (options.height !== undefined && options.size !== 'original') {
+    params.set('height', options.height);
+  }
   if (options.fit) {
     params.set('fit', options.fit);
   }

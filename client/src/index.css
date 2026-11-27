@@ -550,6 +550,15 @@ body.dark .preview-box {
   margin-right: auto;
 }
 
+.preview-box.portrait-870 {
+  aspect-ratio: 870 / 1131;
+  max-height: 420px;
+  width: 100%;
+  max-width: 323px; /* 420 × 870/1131 */
+  margin-left: auto;
+  margin-right: auto;
+}
+
 .preview-crop-guides {
   position: absolute;
   inset: 0;
