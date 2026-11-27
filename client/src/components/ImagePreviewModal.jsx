@@ -57,6 +57,13 @@ export default function ImagePreviewModal({ product, onClose, onDownload, isDown
           </button>
           <button
             type="button"
+            className={`preview-tab-btn ${previewMode === 'portrait' ? 'active' : ''}`}
+            onClick={() => setPreviewMode('portrait')}
+          >
+            870 × 1131 Fit Full
+          </button>
+          <button
+            type="button"
             className={`preview-tab-btn ${previewMode === 'original' ? 'active' : ''}`}
             onClick={() => setPreviewMode('original')}
           >
@@ -65,7 +72,9 @@ export default function ImagePreviewModal({ product, onClose, onDownload, isDown
         </div>
 
         {/* Preview Frame */}
-        <div className={`preview-box ${previewMode !== 'original' ? 'square-1080' : ''}`}>
+        <div
+          className={`preview-box ${previewMode === 'cover' || previewMode === 'contain' ? 'square-1080' : ''} ${previewMode === 'portrait' ? 'portrait-870' : ''}`}
+        >
           <img
             src={fullImageUrl}
             alt={product.product_name}
@@ -89,6 +98,9 @@ export default function ImagePreviewModal({ product, onClose, onDownload, isDown
           )}
           {previewMode === 'contain' && (
             <span>📐 <strong>1080 × 1080 px</strong> • Fit Full Product • Clean white background margins</span>
+          )}
+          {previewMode === 'portrait' && (
+            <span>📐 <strong>870 × 1131 px</strong> • Portrait • Fit Full Product • Clean white background margins</span>
           )}
           {previewMode === 'original' && (
             <span>📁 <strong>Original Resolution</strong> • Unaltered master file as uploaded by admin</span>
@@ -132,6 +144,24 @@ export default function ImagePreviewModal({ product, onClose, onDownload, isDown
             >
               <span>↓</span>
               <span>1080 × 1080 (Fit Full)</span>
+            </button>
+
+            <button
+              className="icon-btn"
+              style={{
+                flex: '1 1 180px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '6px',
+                fontSize: '13px',
+              }}
+              onClick={() => onDownload(product, { size: 870, height: 1131, fit: 'contain' })}
+              disabled={isDownloading}
+              title="Download 870x1131 portrait, fitting whole product with white margins"
+            >
+              <span>↓</span>
+              <span>870 × 1131 (Fit Full)</span>
             </button>
           </div>
 

@@ -24,6 +24,7 @@ function extensionFor(product, format, contentType) {
 
 function imageUrlFor(product, format) {
   if (format === 'original') return getDownloadUrl(product.id, { size: 'original' });
+  if (format === 'portrait') return getDownloadUrl(product.id, { size: 870, height: 1131, fit: 'contain' });
   return getDownloadUrl(product.id, { size: 1080, fit: format === 'contain' ? 'contain' : 'cover' });
 }
 
@@ -68,7 +69,7 @@ function saveBlob(blob, filename) {
  *
  * @param {object[]} products
  * @param {object} opts
- *   format: 'cover' (1080 crop) | 'contain' (1080 with white padding) | 'original'
+ *   format: 'cover' (1080 crop) | 'contain' (1080 with white padding) | 'portrait' (870x1131 with white padding) | 'original'
  *   zipName: file name for the ZIP
  *   notes: { [fileName]: string } extra text files to include (e.g. missing codes)
  *   onProgress: ({ phase, done, total }) => void

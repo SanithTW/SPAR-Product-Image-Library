@@ -204,7 +204,8 @@ router.get('/:id/image', async (req, res) => {
  * GET /api/products/:id/download
  * Sends image as a download, cropped nicely & resized to 1080x1080 (or custom size/original)
  * Query params:
- *  - size: 1080 (default) | number | 'original'
+ *  - size: 1080 (default) | number (width) | 'original'
+ *  - height: number (default = size, i.e. square); e.g. size=870&height=1131
  *  - fit: 'cover' (center square crop, default) | 'contain' (fit with white background padding)
  */
 router.get('/:id/download', downloadAuth, async (req, res) => {
@@ -225,9 +226,12 @@ router.get('/:id/download', downloadAuth, async (req, res) => {
 
     // Parse requested size and fit mode
     // Default size is 1080x1080 square
+    // size = width; height defaults to the same (square). e.g. size=870&height=1131 for portrait.
     const reqSize = req.query.size;
     const isOriginal = reqSize === 'original' || reqSize === '0';
-    const targetSize = !isOriginal ? (parseInt(reqSize, 10) || 1080) : null;
+    const clampDim = (v) => Math.min(Math.max(v, 16), 4000);
+    const targetW = !isOriginal ? clampDim(parseInt(reqSize, 10) || 1080) : null;
+    const targetH = !isOriginal ? clampDim(parseInt(req.query.height, 10) || targetW) : null;
     const fitMode = req.query.fit === 'contain' ? 'contain' : 'cover';
 
     const rawBuffer = await getRawProductBuffer(product);
@@ -257,22 +261,22 @@ router.get('/:id/download', downloadAuth, async (req, res) => {
 
     // Process image with Sharp:
     // 1. Auto-orient based on EXIF (prevents smartphone photos from appearing sideways)
-    // 2. Crop nicely and resize to targetSize (1080x1080)
+    // 2. Crop nicely and resize to targetW x targetH (1080x1080 by default)
     // 3. Flatten transparent backgrounds against crisp white (#ffffff)
-    // 4. Add the SPAR logo watermark in the bottom-right corner
+    // 4. Add the SPAR watermark, centred
     // 5. Output optimized high-quality JPEG
     try {
       let pipeline = sharp(rawBuffer).rotate();
 
       if (fitMode === 'cover') {
-        // Smart center-crop to square 1:1 and resize to 1080x1080
-        pipeline = pipeline.resize(targetSize, targetSize, {
+        // Centre-crop to the target shape
+        pipeline = pipeline.resize(targetW, targetH, {
           fit: 'cover',
           position: 'center',
         });
       } else {
-        // Fit full image inside 1080x1080 on clean white background
-        pipeline = pipeline.resize(targetSize, targetSize, {
+        // Fit the full image inside the target on a clean white background
+        pipeline = pipeline.resize(targetW, targetH, {
           fit: 'contain',
           background: { r: 255, g: 255, b: 255, alpha: 1 },
         });
@@ -285,12 +289,12 @@ router.get('/:id/download', downloadAuth, async (req, res) => {
       }
       const processedBuffer = await pipeline.jpeg({ quality: 92, mozjpeg: true }).toBuffer();
 
-      const downloadFilename = `SPAR_${product.dc_code}_${safeTitle}_${targetSize}x${targetSize}.jpg`;
+      const downloadFilename = `SPAR_${product.dc_code}_${safeTitle}_${targetW}x${targetH}.jpg`;
       res.setHeader('Content-Disposition', `attachment; filename="${downloadFilename}"`);
       res.setHeader('Content-Type', 'image/jpeg');
       return res.send(processedBuffer);
     } catch (sharpError) {
-      console.warn('[Products] Sharp 1080x1080 processing failed, falling back to original:', sharpError.message);
+      console.warn(`[Products] Sharp ${targetW}x${targetH} processing failed, falling back to original:`, sharpError.message);
       const mime = getMimeType(product.file_name || product.image_url);
       const downloadFilename = `SPAR_${product.dc_code}_${safeTitle}${originalExt}`;
       res.setHeader('Content-Disposition', `attachment; filename="${downloadFilename}"`);

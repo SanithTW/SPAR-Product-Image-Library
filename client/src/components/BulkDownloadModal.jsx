@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 const FORMATS = [
   { key: 'cover', label: '1080 × 1080 crop' },
   { key: 'contain', label: '1080 × 1080 fit' },
+  { key: 'portrait', label: '870 × 1131 fit' },
   { key: 'original', label: 'Original' },
 ];
 
