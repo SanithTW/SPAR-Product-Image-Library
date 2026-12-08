@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { getProducts, uploadProduct, updateProduct, deleteProduct, checkHealth, getImageUrl } from '../services/api';
+import BulkUploadPanel from './BulkUploadPanel';
 
 export default function AdminWorkspaceModal({ isOpen, onClose, onProductChange }) {
   const { isAuthenticated, login, logout } = useAuth();
@@ -355,6 +356,13 @@ export default function AdminWorkspaceModal({ isOpen, onClose, onProductChange }
               </div>
             </form>
           </div>
+
+          <BulkUploadPanel
+            onSaved={async () => {
+              await loadData();
+              if (onProductChange) onProductChange();
+            }}
+          />
 
           {/* Manage Products Table */}
           <div className="manage-head">
