@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { getDownloadUrl, getImageUrl, authHeaders, getGuestAccess } from '../services/api';
+import { getDownloadUrl, getImageUrl } from '../services/api';
 import sparLogo from '../assets/spar-watermark.png';
 
 /**
@@ -88,9 +88,7 @@ async function cropAndDownloadViaCanvas(product, size = 1080, height, fit = 'con
           ctx.drawImage(img, (nw - sw) / 2, (nh - sh) / 2, sw, sh, 0, 0, targetW, targetH);
         }
 
-        // Admins always get the watermark; code holders follow their code's setting.
-        const isAdmin = Boolean(localStorage.getItem('spar_admin_token'));
-        if (isAdmin || getGuestAccess()?.watermark !== false) drawWatermark(ctx, logo, targetW, targetH);
+        drawWatermark(ctx, logo, targetW, targetH);
 
         canvas.toBlob(
           (blob) => {
@@ -138,10 +136,7 @@ export async function downloadProductImage(product, options = {}) {
 
   try {
     const downloadUrl = getDownloadUrl(product.id, { size, height, fit });
-    const response = await axios.get(downloadUrl, {
-      responseType: 'blob',
-      headers: authHeaders(),
-    });
+    const response = await axios.get(downloadUrl, { responseType: 'blob' });
 
     const blob = new Blob([response.data], {
       type: response.headers['content-type'] || 'image/jpeg',
@@ -150,12 +145,6 @@ export async function downloadProductImage(product, options = {}) {
     triggerDownload(blobUrl, filename);
     return true;
   } catch (error) {
-    // No access (no code, or it expired/was deleted): let the caller ask for a code instead of working around it.
-    if (error.response?.status === 401 || error.response?.status === 403) {
-      const accessError = new Error('An access code is required to download images.');
-      accessError.accessRequired = true;
-      throw accessError;
-    }
     console.warn('[Download] Direct server route encountered an issue, trying client canvas fallback:', error);
     try {
       await cropAndDownloadViaCanvas(product, size, height, fit, filename);
