@@ -324,19 +324,19 @@ router.post('/', authMiddleware, (req, res, next) => {
   });
 }, async (req, res) => {
   try {
-    const { dc_code, product_name } = req.body;
+    // At least one of DC code / product name. Bulk upload sends whatever the file name had:
+    // no code → saved with a blank DC code; no name → the DC code is used as the name.
+    const code = (req.body.dc_code || '').trim();
+    const name = (req.body.product_name || '').trim() || code;
 
-    if (!dc_code || !dc_code.trim()) {
-      return res.status(400).json({ error: 'DC code is required.' });
-    }
-    if (!product_name || !product_name.trim()) {
-      return res.status(400).json({ error: 'Product name is required.' });
+    if (!code && !name) {
+      return res.status(400).json({ error: 'A DC code or a product name is required.' });
     }
     if (!req.file) {
       return res.status(400).json({ error: 'Product image file is required.' });
     }
 
-    const saved = await saveImage(req.file, dc_code.trim());
+    const saved = await saveImage(req.file, code || 'spar');
 
     const insertResult = await db.execute({
       sql: `
@@ -345,8 +345,8 @@ router.post('/', authMiddleware, (req, res, next) => {
         RETURNING id, dc_code, product_name, image_url, public_id, file_name, created_at
       `,
       args: [
-        dc_code.trim(),
-        product_name.trim(),
+        code,
+        name,
         saved.image_url,
         saved.public_id,
         saved.file_name,
@@ -420,7 +420,8 @@ router.put('/:id', authMiddleware, (req, res, next) => {
       // Delete old image asset
       await deleteImage(current.public_id, current.image_url);
 
-      newImageUrl = saved.image_data ? `/api/products/${id}/image` : saved.image_url;
+      // ?v= gives the new picture a new URL; the image route is cached as immutable.
+      newImageUrl = saved.image_data ? `/api/products/${id}/image?v=${Date.now()}` : saved.image_url;
       newPublicId = saved.public_id;
       newFileName = saved.file_name;
       newImageData = saved.image_data || null;
