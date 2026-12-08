@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { getProducts, uploadProduct, updateProduct, deleteProduct, checkHealth, getImageUrl } from '../services/api';
-import AccessCodesPanel from './AccessCodesPanel';
 
 export default function AdminWorkspaceModal({ isOpen, onClose, onProductChange }) {
   const { isAuthenticated, login, logout } = useAuth();
@@ -356,8 +355,6 @@ export default function AdminWorkspaceModal({ isOpen, onClose, onProductChange }
               </div>
             </form>
           </div>
-
-          <AccessCodesPanel />
 
           {/* Manage Products Table */}
           <div className="manage-head">

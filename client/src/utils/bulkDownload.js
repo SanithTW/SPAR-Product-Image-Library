@@ -1,5 +1,5 @@
 import JSZip from 'jszip';
-import { getDownloadUrl, authHeaders } from '../services/api';
+import { getDownloadUrl } from '../services/api';
 
 const CONCURRENCY = 6;
 
@@ -28,24 +28,15 @@ function imageUrlFor(product, format) {
   return getDownloadUrl(product.id, { size: 1080, fit: format === 'contain' ? 'contain' : 'cover' });
 }
 
-/** Thrown when the server refuses because the visitor has no valid access code. */
-export class AccessRequiredError extends Error {
-  constructor() {
-    super('Your access code has expired or was removed.');
-    this.accessRequired = true;
-  }
-}
-
 async function fetchImage(url, signal) {
   let lastError;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const res = await fetch(url, { signal, headers: authHeaders() });
-      if (res.status === 401 || res.status === 403) throw new AccessRequiredError();
+      const res = await fetch(url, { signal });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return { blob: await res.blob(), contentType: res.headers.get('content-type') };
     } catch (err) {
-      if (signal?.aborted || err.accessRequired) throw err;
+      if (signal?.aborted) throw err;
       lastError = err;
     }
   }
@@ -82,7 +73,6 @@ export async function downloadProductsZip(products, { format = 'contain', zipNam
   const failed = [];
   let done = 0;
   let next = 0;
-  let accessLost = false;
 
   const uniqueName = (base, ext) => {
     let name = `${base}${ext}`;
@@ -95,7 +85,7 @@ export async function downloadProductsZip(products, { format = 'contain', zipNam
 
   const worker = async () => {
     while (next < products.length) {
-      if (signal?.aborted || accessLost) return;
+      if (signal?.aborted) return;
       const product = products[next++];
       try {
         const { blob, contentType } = await fetchImage(imageUrlFor(product, format), signal);
@@ -103,10 +93,6 @@ export async function downloadProductsZip(products, { format = 'contain', zipNam
         zip.file(uniqueName(base, extensionFor(product, format, contentType)), blob);
       } catch (err) {
         if (signal?.aborted) return;
-        if (err.accessRequired) {
-          accessLost = true;
-          return;
-        }
         failed.push({ product, error: err.message || 'Download failed' });
       }
       done++;
@@ -116,7 +102,6 @@ export async function downloadProductsZip(products, { format = 'contain', zipNam
 
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, products.length) }, worker));
   if (signal?.aborted) throw new DOMException('Download cancelled', 'AbortError');
-  if (accessLost) throw new AccessRequiredError();
 
   if (failed.length) {
     notes['failed-downloads.txt'] = failed

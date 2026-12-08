@@ -4,7 +4,7 @@ const fs = require('fs');
 const https = require('https');
 const http = require('http');
 const { db } = require('../db');
-const { authMiddleware, downloadAuth } = require('../middleware/auth');
+const { authMiddleware } = require('../middleware/auth');
 const { upload, saveImage, deleteImage, uploadDir } = require('../services/storage');
 const { watermarkRaw } = require('../services/watermark');
 
@@ -208,7 +208,7 @@ router.get('/:id/image', async (req, res) => {
  *  - height: number (default = size, i.e. square); e.g. size=870&height=1131
  *  - fit: 'cover' (center square crop, default) | 'contain' (fit with white background padding)
  */
-router.get('/:id/download', downloadAuth, async (req, res) => {
+router.get('/:id/download', async (req, res) => {
   try {
     const { id } = req.params;
     const result = await db.execute({
@@ -239,8 +239,8 @@ router.get('/:id/download', downloadAuth, async (req, res) => {
       return res.status(404).json({ error: 'Image file could not be found or loaded.' });
     }
 
-    // Set by downloadAuth: false only for access codes the admin created without a watermark.
-    const addWatermark = req.watermark !== false;
+    // Downloads are public, and every one carries the SPAR watermark.
+    const addWatermark = true;
 
     // Original size: keep the source format and dimensions, add the SPAR watermark.
     if (isOriginal || !sharp) {
