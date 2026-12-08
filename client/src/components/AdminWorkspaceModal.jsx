@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { getProducts, uploadProduct, updateProduct, deleteProduct, checkHealth, getImageUrl } from '../services/api';
+import { getProducts, uploadProduct, updateProduct, deleteProduct, checkHealth, getThumbUrl } from '../services/api';
 import BulkUploadPanel from './BulkUploadPanel';
 
 export default function AdminWorkspaceModal({ isOpen, onClose, onProductChange }) {
@@ -406,7 +406,9 @@ export default function AdminWorkspaceModal({ isOpen, onClose, onProductChange }
                     <span className="mini-img">
                       {p.image_url ? (
                         <img
-                          src={getImageUrl(p.image_url)}
+                          src={getThumbUrl(p.image_url, 160)}
+                          loading="lazy"
+                          decoding="async"
                           alt={p.product_name || ''}
                           onError={(e) => {
                             e.currentTarget.style.display = 'none';
