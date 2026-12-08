@@ -105,4 +105,14 @@ export const getImageUrl = (url) => {
   return url;
 };
 
+/**
+ * Smaller version of a library image (server widths: 160, 400, 800, 1200) for grids and tables.
+ * Images not served by the library's own image route are returned unchanged.
+ */
+export const getThumbUrl = (url, width) => {
+  const full = getImageUrl(url);
+  if (!/\/api\/products\/\d+\/image(\?|$)/.test(full)) return full;
+  return `${full}${full.includes('?') ? '&' : '?'}w=${width}`;
+};
+
 export default api;

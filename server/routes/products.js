@@ -17,6 +17,9 @@ try {
 
 const router = express.Router();
 
+// Thumbnail widths the image route will make (a fixed list keeps the CDN cache small).
+const THUMB_WIDTHS = [160, 400, 800, 1200];
+
 /** Watermark an original-size image and re-encode it in its own format. */
 async function watermarkOriginal(buffer, mime) {
   const toJpeg = mime === 'image/jpeg';
@@ -173,9 +176,28 @@ router.get('/:id/image', async (req, res) => {
     // If persistent base64 data exists in database (Turso)
     if (product.image_data) {
       const buffer = Buffer.from(product.image_data, 'base64');
-      const mime = getMimeType(product.file_name);
-      res.setHeader('Content-Type', mime);
-      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      // Long cache in browsers and on Vercel's CDN (s-maxage), so each picture/size is built only once.
+      // A replaced picture gets a new ?v= URL, so nothing stale is shown.
+      res.setHeader('Cache-Control', 'public, max-age=31536000, s-maxage=31536000, immutable');
+
+      // ?w=400 etc.: small WebP thumbnail for the grid instead of the full 2000px photo.
+      const width = THUMB_WIDTHS.includes(Number(req.query.w)) ? Number(req.query.w) : null;
+      if (width && sharp) {
+        try {
+          const thumb = await sharp(buffer)
+            .rotate()
+            .resize(width, width, { fit: 'inside', withoutEnlargement: true })
+            .flatten({ background: '#ffffff' })
+            .webp({ quality: 78 })
+            .toBuffer();
+          res.setHeader('Content-Type', 'image/webp');
+          return res.send(thumb);
+        } catch (thumbErr) {
+          console.warn('[Products] Thumbnail failed, sending full image:', thumbErr.message);
+        }
+      }
+
+      res.setHeader('Content-Type', getMimeType(product.file_name));
       return res.send(buffer);
     }
 

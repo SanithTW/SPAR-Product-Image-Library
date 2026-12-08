@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { getImageUrl } from '../services/api';
+import { getThumbUrl } from '../services/api';
 
 // Helper to determine a display category tag based on title
 function getCategory(name) {
@@ -50,9 +50,12 @@ export default function ProductCard({ product, onPreview, onDownload, isDownload
     >
       <div className="product-image-wrap">
         <img
-          src={getImageUrl(product.image_url)}
+          src={getThumbUrl(product.image_url, 400)}
+          srcSet={`${getThumbUrl(product.image_url, 400)} 400w, ${getThumbUrl(product.image_url, 800)} 800w`}
+          sizes="(max-width: 640px) 90vw, 380px"
           alt={product.product_name}
           loading="lazy"
+          decoding="async"
           onError={(e) => {
             e.currentTarget.onerror = null;
             e.currentTarget.src = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 24 24" fill="none" stroke="%2300a651" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>';

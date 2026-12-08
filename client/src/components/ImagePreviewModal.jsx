@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { getImageUrl } from '../services/api';
+import { getThumbUrl } from '../services/api';
 
 export default function ImagePreviewModal({ product, onClose, onDownload, isDownloading }) {
   // 'cover' (1080x1080 Square Crop) | 'contain' (1080x1080 Fit Full) | 'original' (Source ratio)
@@ -15,7 +15,8 @@ export default function ImagePreviewModal({ product, onClose, onDownload, isDown
 
   if (!product) return null;
 
-  const fullImageUrl = getImageUrl(product.image_url);
+  // 1200px is plenty for the preview box and much quicker than the full photo.
+  const fullImageUrl = getThumbUrl(product.image_url, 1200);
 
   return (
     <div className="modal" onClick={onClose} style={{ display: 'flex' }}>

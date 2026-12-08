@@ -1,34 +1,64 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { getProducts } from '../services/api';
 import ProductCard from '../components/ProductCard';
 import ImagePreviewModal from '../components/ImagePreviewModal';
 import BulkDownloadModal from '../components/BulkDownloadModal';
 import { downloadProductImage } from '../utils/downloadHelper';
 
+// Cards are added to the page in batches as you scroll, instead of all 3,000+ at once.
+const PAGE_SIZE = 48;
+
+/** Every word typed must appear in the DC code or the product name (any order, any case). */
+function matchesSearch(product, words) {
+  const text = `${product.dc_code || ''} ${product.product_name || ''}`.toLowerCase();
+  return words.every((w) => text.includes(w));
+}
+
 export default function SearchHome({ refreshTrigger }) {
   const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
-  const [products, setProducts] = useState([]);
+  const [allProducts, setAllProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [previewProduct, setPreviewProduct] = useState(null);
   const [downloadingId, setDownloadingId] = useState(null);
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const sentinelRef = useRef(null);
 
-  const fetchProductsList = useCallback(async (q = '') => {
-    try {
-      setLoading(true);
-      const data = await getProducts(q);
-      setProducts(data.products || []);
-    } catch (err) {
-      console.error('[SearchHome] Fetch error:', err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
+  // Load the whole list once (and again after admin changes); searching then happens instantly in the browser.
   useEffect(() => {
-    fetchProductsList(searchQuery);
-  }, [searchQuery, refreshTrigger, fetchProductsList]);
+    let cancelled = false;
+    setLoading(true);
+    getProducts()
+      .then((data) => !cancelled && setAllProducts(data.products || []))
+      .catch((err) => console.error('[SearchHome] Fetch error:', err))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshTrigger]);
+
+  const products = useMemo(() => {
+    const words = searchQuery.toLowerCase().split(/\s+/).filter(Boolean);
+    return words.length ? allProducts.filter((p) => matchesSearch(p, words)) : allProducts;
+  }, [allProducts, searchQuery]);
+
+  // New search → start again from the first batch.
+  useEffect(() => setVisibleCount(PAGE_SIZE), [searchQuery]);
+
+  // Show the next batch when the bottom of the grid comes near the screen.
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el || visibleCount >= products.length) return undefined;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting) setVisibleCount((n) => n + PAGE_SIZE);
+      },
+      { rootMargin: '800px 0px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [visibleCount, products.length]);
 
   // Trigger search on button click or enter
   const handleSearchSubmit = (e) => {
@@ -105,7 +135,7 @@ export default function SearchHome({ refreshTrigger }) {
 
         {/* Product Grid */}
         <div className="grid" id="grid">
-          {products.map((product) => (
+          {products.slice(0, visibleCount).map((product) => (
             <ProductCard
               key={product.id}
               product={product}
@@ -115,6 +145,7 @@ export default function SearchHome({ refreshTrigger }) {
             />
           ))}
         </div>
+        {visibleCount < products.length && <div ref={sentinelRef} style={{ height: 1 }} aria-hidden="true" />}
 
         {/* Empty State */}
         {!loading && products.length === 0 && (
