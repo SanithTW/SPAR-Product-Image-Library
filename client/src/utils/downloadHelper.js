@@ -1,6 +1,5 @@
 import axios from 'axios';
 import { getDownloadUrl, getImageUrl } from '../services/api';
-import sparLogo from '../assets/spar-watermark.png';
 
 /**
  * Triggers a client-side file download for a blob or data URL
@@ -21,32 +20,10 @@ function triggerDownload(url, filename) {
   }, 1500);
 }
 
-function loadImage(src) {
-  return new Promise((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = reject;
-    image.src = src;
-  });
-}
-
-/**
- * SPAR watermark centred over the image, fitting inside 60% of it — same as the server watermark.
- * The PNG is already semi-transparent, so it is drawn as-is.
- */
-function drawWatermark(ctx, logo, width, height) {
-  if (!logo) return;
-  const scale = Math.min((width * 0.6) / logo.naturalWidth, (height * 0.6) / logo.naturalHeight);
-  const w = Math.round(logo.naturalWidth * scale);
-  const h = Math.round(logo.naturalHeight * scale);
-  ctx.drawImage(logo, Math.round((width - w) / 2), Math.round((height - h) / 2), w, h);
-}
-
 /**
  * Client-side HTML5 Canvas fallback to crop and resize the image (1080x1080 by default)
  */
 async function cropAndDownloadViaCanvas(product, size = 1080, height, fit = 'contain', filename) {
-  const logo = await loadImage(sparLogo).catch(() => null);
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
@@ -87,8 +64,6 @@ async function cropAndDownloadViaCanvas(product, size = 1080, height, fit = 'con
           const sh = targetH / scale;
           ctx.drawImage(img, (nw - sw) / 2, (nh - sh) / 2, sw, sh, 0, 0, targetW, targetH);
         }
-
-        drawWatermark(ctx, logo, targetW, targetH);
 
         canvas.toBlob(
           (blob) => {
