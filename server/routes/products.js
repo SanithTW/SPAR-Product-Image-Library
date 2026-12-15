@@ -6,7 +6,6 @@ const http = require('http');
 const { db } = require('../db');
 const { authMiddleware } = require('../middleware/auth');
 const { upload, saveImage, deleteImage, uploadDir } = require('../services/storage');
-const { watermarkRaw } = require('../services/watermark');
 
 let sharp;
 try {
@@ -19,17 +18,6 @@ const router = express.Router();
 
 // Thumbnail widths the image route will make (a fixed list keeps the CDN cache small).
 const THUMB_WIDTHS = [160, 400, 800, 1200];
-
-/** Watermark an original-size image and re-encode it in its own format. */
-async function watermarkOriginal(buffer, mime) {
-  const toJpeg = mime === 'image/jpeg';
-  let pipeline = sharp(buffer).rotate();
-  if (toJpeg) pipeline = pipeline.flatten({ background: '#ffffff' }); // JPEG has no transparency
-  const marked = await watermarkRaw(await pipeline.raw().toBuffer({ resolveWithObject: true }));
-  if (mime === 'image/png') return marked.png().toBuffer();
-  if (mime === 'image/webp') return marked.webp({ quality: 92 }).toBuffer();
-  return marked.jpeg({ quality: 95, mozjpeg: true }).toBuffer();
-}
 
 function getMimeType(fileName) {
   const ext = path.extname(fileName || '').toLowerCase();
@@ -261,32 +249,20 @@ router.get('/:id/download', async (req, res) => {
       return res.status(404).json({ error: 'Image file could not be found or loaded.' });
     }
 
-    // Downloads are public, and every one carries the SPAR watermark.
-    const addWatermark = true;
-
-    // Original size: keep the source format and dimensions, add the SPAR watermark.
+    // Original size: the stored image exactly as it is (no watermark).
     if (isOriginal || !sharp) {
       const mime = getMimeType(product.file_name || product.image_url);
       const downloadFilename = `SPAR_${product.dc_code}_${safeTitle}_original${originalExt}`;
-      let body = rawBuffer;
-      if (sharp && addWatermark) {
-        try {
-          body = await watermarkOriginal(rawBuffer, mime);
-        } catch (wmError) {
-          console.warn('[Products] Watermarking original failed, sending it unmarked:', wmError.message);
-        }
-      }
       res.setHeader('Content-Disposition', `attachment; filename="${downloadFilename}"`);
       res.setHeader('Content-Type', mime);
-      return res.send(body);
+      return res.send(rawBuffer);
     }
 
     // Process image with Sharp:
     // 1. Auto-orient based on EXIF (prevents smartphone photos from appearing sideways)
     // 2. Crop nicely and resize to targetW x targetH (1080x1080 by default)
     // 3. Flatten transparent backgrounds against crisp white (#ffffff)
-    // 4. Add the SPAR watermark, centred
-    // 5. Output optimized high-quality JPEG
+    // 4. Output optimized high-quality JPEG (no watermark)
     try {
       let pipeline = sharp(rawBuffer).rotate();
 
@@ -305,10 +281,6 @@ router.get('/:id/download', async (req, res) => {
       }
 
       pipeline = pipeline.flatten({ background: '#ffffff' });
-      if (addWatermark) {
-        // Render to raw pixels first so the watermark goes on top of the finished square.
-        pipeline = await watermarkRaw(await pipeline.raw().toBuffer({ resolveWithObject: true }));
-      }
       const processedBuffer = await pipeline.jpeg({ quality: 92, mozjpeg: true }).toBuffer();
 
       const downloadFilename = `SPAR_${product.dc_code}_${safeTitle}_${targetW}x${targetH}.jpg`;
